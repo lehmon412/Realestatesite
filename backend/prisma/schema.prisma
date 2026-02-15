@@ -1,0 +1,115 @@
+// Prisma Schema for RealEstate - Supabase PostgreSQL
+// 신혼부부 타겟팅을 위한 정밀 분석 컬럼 포함
+
+generator client {
+  provider             = "prisma-client-py"
+  interface            = "asyncio"
+  recursive_type_depth = 5
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================
+// 1. 매물 기본 정보 (The Facts)
+// ============================================
+model Property {
+  id                String       @id @default(uuid())
+  title             String
+  type              PropertyType // ENUM: APARTMENT, OFFICETEL, VILLA
+  priceType         PriceType    @map("price_type") // ENUM: SALE, JEONSE, MONTHLY
+  deposit           Int          // 매매가 또는 보증금 (단위: 만원)
+  monthlyRent       Int?         @map("monthly_rent") // 월세 (없으면 null)
+  exclusiveArea     Float        @map("exclusive_area") // 전용면적 (실평수, 단위: m2)
+  rooms             Int          // 방 개수
+  bathrooms         Int          // 화장실 개수
+  
+  // 주차 디테일 (신혼부부 핵심 필터)
+  parkingType       ParkingType  @map("parking_type") // ENUM: SELF, MECHANICAL, MIXED
+  parkingTotal      Int          @map("parking_total") // 총 주차 대수
+  parkingPerUnit    Float        @map("parking_per_unit") // 세대당 주차 대수
+  parkingSuvLimit   Boolean      @default(false) @map("parking_suv_limit") // 대형 SUV 입고 가능 여부
+
+  // 인프라 및 건물 정보
+  address           String
+  latitude          Float
+  longitude         Float
+  floor             Int
+  totalFloors       Int          @map("total_floors")
+  hasElevator       Boolean      @default(true) @map("has_elevator")
+  builtYear         Int          @map("built_year") // 노후도 계산을 위한 준공연도
+  
+  // AI 생성 정량 분석 데이터
+  safetyScore       Float?       @map("safety_score") // 밤길 보안, CCTV 밀도 기반 점수 (0-10)
+  noiseScore        Float?       @map("noise_score") // 리뷰 감성 분석 기반 소음 점수 (0-10)
+  sunlightHours     Float?       @map("sunlight_hours") // 3D 분석 기반 예상 일조 시간
+  hazardIndex       Float?       @map("hazard_index") // 주변 혐오시설 영향도 지수 (낮을수록 좋음)
+
+  // 관계 설정
+  reviews           Review[]
+  vibeTags          PropertyTag[]
+  
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+
+  @@map("properties")
+}
+
+// ============================================
+// 2. 사용자 리뷰 (The Raw Voice & AI Sentiment)
+// ============================================
+model Review {
+  id              String   @id @default(uuid())
+  propertyId      String   @map("property_id")
+  property        Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  content         String   @db.Text // 원본 리뷰 내용
+  rating          Int      // 전체 평점 (1-5)
+  
+  // AI가 리뷰 본문에서 추출한 속성별 감성 점수 (Aspect-Based Sentiment)
+  // -1: 부정 / 0: 중립 / 1: 긍정
+  parkingSent     Int      @default(0) @map("parking_sent")
+  noiseSent       Int      @default(0) @map("noise_sent")
+  neighborSent    Int      @default(0) @map("neighbor_sent")
+  managementSent  Int      @default(0) @map("management_sent")
+  
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@map("reviews")
+}
+
+// ============================================
+// 3. 부가 태그 (감성 태그)
+// ============================================
+model PropertyTag {
+  id          String   @id @default(uuid())
+  name        String   // 예: "역세권", "평지", "유모차편리", "조용한골목"
+  propertyId  String   @map("property_id")
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@map("property_tags")
+}
+
+// ============================================
+// ENUM Definitions
+// ============================================
+
+enum PropertyType {
+  APARTMENT  // 아파트
+  OFFICETEL  // 오피스텔
+  VILLA      // 빌라
+}
+
+enum PriceType {
+  SALE       // 매매
+  JEONSE     // 전세
+  MONTHLY    // 월세
+}
+
+enum ParkingType {
+  SELF       // 자주식
+  MECHANICAL // 기계식
+  MIXED      // 혼합
+}

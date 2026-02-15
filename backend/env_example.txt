@@ -1,0 +1,19 @@
+# ============================================
+# Supabase PostgreSQL 연결 설정
+# ============================================
+# Supabase 대시보드 > Settings > Database에서 확인
+# 이 파일을 .env로 복사한 후 실제 값을 입력하세요
+
+# Connection pooling (Transaction mode) - 일반 쿼리용
+DATABASE_URL="postgresql://postgres.[project-ref]:[password]@aws-0-[region].pooler.supabase.com:6543/postgres?pgbouncer=true"
+
+# Direct connection - Prisma 마이그레이션용
+DIRECT_URL="postgresql://postgres.[project-ref]:[password]@aws-0-[region].pooler.supabase.com:5432/postgres"
+
+# ============================================
+# 설정 방법
+# ============================================
+# 1. Supabase 프로젝트 생성: https://supabase.com
+# 2. Settings > Database > Connection string 복사
+# 3. [project-ref], [password], [region] 부분을 실제 값으로 교체
+# 4. 이 파일을 .env로 복사
